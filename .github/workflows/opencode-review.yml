@@ -1,0 +1,47 @@
+name: opencode-review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+
+concurrency:
+  group: opencode-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Prepare PR diff
+        run: |
+          git diff --no-ext-diff --unified=30 "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" > .git/opencode-pr.diff
+          git diff --stat "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" > .git/opencode-pr-stat.txt
+
+      - name: Run OpenCode review
+        uses: anomalyco/opencode/github@latest
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          model: ${{ vars.OPENCODE_MODEL || 'opencode/deepseek-v4.1-flash' }}
+          variant: low
+          agent: pr-reviewer
+          share: "false"
+          use_github_token: true
+          prompt: |
+            Проверь этот pull request по каталогу типовых правил `.opencode/review-rules.md`.
+            Diff сохранён в `.git/opencode-pr.diff`, статистика — в `.git/opencode-pr-stat.txt`.
+            Изучи diff и, при необходимости, соседний код. Публикуй только существенные замечания.
+            Если существенных замечаний нет, ответь ровно: «Существенных замечаний нет.»
