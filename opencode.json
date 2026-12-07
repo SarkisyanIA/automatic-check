@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "opencode/deepseek-v4.1-flash",
+  "model": "opencode-go/deepseek-v4.1-flash",
   "default_agent": "pr-reviewer",
   "share": "disabled",
   "instructions": [".opencode/review-rules.md"]
